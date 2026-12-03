@@ -38,6 +38,7 @@ interface StoreContextValue {
   ) => void;
   verifyAccountPassword: (identifier: string, password: string) => { ok: boolean; error?: string };
   resetAccountPassword: (identifier: string, newPassword: string) => void;
+  isOwnerAdminAuthorized: boolean;
   logout: () => void;
   products: Product[];
   addProduct: (prod: Omit<Product, 'id'>) => void;
@@ -105,6 +106,41 @@ function getInitialRoute(): ScreenRoute {
   return VALID_ROUTES.includes(hash) ? hash : 'home';
 }
 
+const AUTHORIZED_OWNER_NAME = 'nagender@1416';
+const AUTHORIZED_OWNER_MOBILE = '6302005211';
+const AUTHORIZED_OWNER_EMAILS = [
+  'nagenderpnk1416@gamil.com',
+  'nagenderpnk1416@gmail.com',
+];
+
+export function isAuthorizedOwnerAdminCredentials(name: string, identifier: string): boolean {
+  const cleanName = name.trim().toLowerCase();
+  const cleanId = identifier.trim();
+  if (cleanName !== AUTHORIZED_OWNER_NAME || !cleanId) {
+    return false;
+  }
+
+  const normalizedEmail = cleanId.toLowerCase();
+  if (AUTHORIZED_OWNER_EMAILS.includes(normalizedEmail)) {
+    return true;
+  }
+
+  const digitsOnly = cleanId.replace(/\D/g, '');
+  const normalizedPhone =
+    digitsOnly.length === 12 && digitsOnly.startsWith('91')
+      ? digitsOnly.slice(2)
+      : digitsOnly;
+  return normalizedPhone === AUTHORIZED_OWNER_MOBILE;
+}
+
+export function isAuthorizedOwnerAdminUser(user: CurrentUser, loggedIn: boolean): boolean {
+  return (
+    loggedIn &&
+    user.role === 'admin' &&
+    isAuthorizedOwnerAdminCredentials(user.name, user.phone)
+  );
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [screen, setScreen] = useState<ScreenRoute>(getInitialRoute);
   const [language, setLanguage] = useState<Language>('en');
@@ -159,21 +195,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   ) => {
     const cleanId = (identifier || '').trim();
     const cleanName = (name || '').trim();
+
+    if (role === 'admin' && !isAuthorizedOwnerAdminCredentials(cleanName, cleanId)) {
+      return;
+    }
+
     const saved = cleanId ? registeredAccounts[cleanId.toLowerCase()] : undefined;
 
     setIsLoggedIn(true);
     setSelectedVillage('Chegunta Village');
 
     const resolvedName =
-      cleanName ||
-      saved?.name ||
-      (role === 'admin'
-        ? 'Store Owner'
-        : role === 'delivery'
-          ? 'Delivery Partner'
-          : cleanId.includes('@')
-            ? cleanId.split('@')[0]
-            : cleanId || 'Customer');
+      role === 'admin'
+        ? 'Nagender@1416'
+        : cleanName ||
+          saved?.name ||
+          (role === 'delivery'
+            ? 'Delivery Partner'
+            : cleanId.includes('@')
+              ? cleanId.split('@')[0]
+              : cleanId || 'Customer');
 
     const resolvedPhone = cleanId || saved?.phone || '';
     const resolvedVillage = village || saved?.village || 'Chegunta Village';
@@ -492,6 +533,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         loginAsRole,
         verifyAccountPassword,
         resetAccountPassword,
+        isOwnerAdminAuthorized: isAuthorizedOwnerAdminUser(currentUser, isLoggedIn),
         logout,
         products,
         addProduct,

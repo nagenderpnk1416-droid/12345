@@ -39,6 +39,7 @@ export function AdminDashboardScreen() {
     updateOrderStatus,
     deliveryPartners,
     togglePartnerDuty,
+    logout,
     navigate,
   } = useStore();
 
@@ -186,13 +187,16 @@ export function AdminDashboardScreen() {
 
           <button
             type="button"
-            onClick={() => navigate('login')}
+            onClick={() => {
+              logout();
+              navigate('login');
+            }}
             className="flex items-center gap-gutter-sm px-3 py-2 rounded-md text-light-error hover:bg-light-error-container font-label text-label-lg text-left transition-colors duration-state-change"
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               logout
             </span>
-            <span className="whitespace-nowrap">Switch Role</span>
+            <span className="whitespace-nowrap">Logout / Switch Role</span>
           </button>
         </nav>
       </aside>

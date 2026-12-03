@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TopBanner } from '../components/TopBanner';
-import { useStore } from '../context/StoreContext';
+import { isAuthorizedOwnerAdminCredentials, useStore } from '../context/StoreContext';
 import { I18N } from '../data/storeData';
 import { Gender, ScreenRoute, UserRole } from '../types';
 
@@ -8,12 +8,17 @@ function generateSixDigitOtp(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
-export function LoginScreen() {
+interface LoginScreenProps {
+  initialRole?: UserRole;
+  accessNotice?: string;
+}
+
+export function LoginScreen({ initialRole = 'customer', accessNotice = '' }: LoginScreenProps) {
   const { language, loginAsRole, verifyAccountPassword, resetAccountPassword, navigate } = useStore();
   const copy = I18N[language];
 
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
-  const [loginRole, setLoginRole] = useState<UserRole>('customer');
+  const [loginRole, setLoginRole] = useState<UserRole>(initialRole);
   const [otpMode, setOtpMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -23,7 +28,7 @@ export function LoginScreen() {
   const [otp, setOtp] = useState('');
   const [generatedOtp, setGeneratedOtp] = useState('');
   const [otpSentTo, setOtpSentTo] = useState('');
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState(accessNotice);
 
   const [signupName, setSignupName] = useState('');
   const [signupGender, setSignupGender] = useState<Gender>('male');
@@ -47,9 +52,18 @@ export function LoginScreen() {
 
   const handleSendLoginOtp = () => {
     setAuthError('');
+    const cleanName = loginName.trim();
     const cleanId = identifier.trim();
     if (!cleanId) {
       setAuthError('Please enter your mobile number or email first to send OTP.');
+      return;
+    }
+    if (loginRole === 'admin' && !isAuthorizedOwnerAdminCredentials(cleanName, cleanId)) {
+      setGeneratedOtp('');
+      setOtpSentTo('');
+      setAuthError(
+        'Access denied. Only the authorized Owner / Admin can sign in to the Owner / Admin portal.'
+      );
       return;
     }
     const code = generateSixDigitOtp();
@@ -69,9 +83,20 @@ export function LoginScreen() {
       return;
     }
 
+    if (loginRole === 'admin' && !isAuthorizedOwnerAdminCredentials(cleanName, cleanId)) {
+      setAuthError(
+        'Access denied. Only the authorized Owner / Admin can log in to the Owner / Admin portal.'
+      );
+      return;
+    }
+
     if (otpMode) {
       if (!generatedOtp) {
         setAuthError('Please click Send OTP first.');
+        return;
+      }
+      if (otpSentTo.toLowerCase() !== cleanId.toLowerCase()) {
+        setAuthError('Please send OTP again for the current mobile number or email.');
         return;
       }
       if (otp.trim() !== generatedOtp) {
@@ -238,7 +263,13 @@ export function LoginScreen() {
                         <button
                           key={roleOption.id}
                           type="button"
-                          onClick={() => setLoginRole(roleOption.id)}
+                          onClick={() => {
+                            setLoginRole(roleOption.id);
+                            setAuthError('');
+                            setGeneratedOtp('');
+                            setOtpSentTo('');
+                            setOtp('');
+                          }}
                           className={`px-2.5 py-2 rounded-md border font-label text-label-md text-center transition-colors duration-state-change ${
                             active
                               ? 'border-light-primary bg-success-container text-on-success-container'
@@ -250,6 +281,11 @@ export function LoginScreen() {
                       );
                     })}
                   </div>
+                  {loginRole === 'admin' && (
+                    <p className="font-body text-label-md text-light-on-surface-variant">
+                      Restricted: Owner / Admin login is exclusively enabled for the verified Nagaa General Store administrator.
+                    </p>
+                  )}
                 </div>
 
                 <label className="flex flex-col gap-gutter-xs">

@@ -11,7 +11,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { LoginScreen } from './screens/LoginScreen';
 
 function AppRouter() {
-  const { screen } = useStore();
+  const { screen, isOwnerAdminAuthorized } = useStore();
 
   switch (screen) {
     case 'login':
@@ -27,7 +27,14 @@ function AppRouter() {
     case 'chat':
       return <ChatScreen />;
     case 'admin':
-      return <AdminDashboardScreen />;
+      return isOwnerAdminAuthorized ? (
+        <AdminDashboardScreen />
+      ) : (
+        <LoginScreen
+          initialRole="admin"
+          accessNotice="Owner / Admin portal is restricted. Please sign in with the authorized Owner / Admin account."
+        />
+      );
     case 'delivery':
       return <DeliveryDashboardScreen />;
     case 'delivery-otp':
